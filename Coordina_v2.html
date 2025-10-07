@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RECOVR - Health Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --primary: #00bfff;
+      --glass-light: rgba(255, 255, 255, 0.15);
+      --glass-border: rgba(255, 255, 255, 0.25);
+      --text-light: #f8f9fa;
+      --text-muted: #adb5bd;
+      --background-dark: radial-gradient(circle at 20% 20%, #0d1117, #000);
+      --background-light: radial-gradient(circle at 20% 20%, #e8f1ff, #bcd0f0);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: "Poppins", sans-serif;
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+      background: var(--background-dark);
+      overflow-x: hidden;
+      position: relative;
+      color: var(--text-light);
+      transition: all 0.6s ease;
+    }
+
+    body.light-mode {
+      background: var(--background-light);
+      color: #1e293b;
+    }
+
+    #stars {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      transition: background 0.6s ease;
+    }
+
+    .toggle-btn {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 40px;
+      padding: 8px 20px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-light);
+      backdrop-filter: blur(15px) saturate(150%);
+      cursor: pointer;
+      transition: all 0.4s ease;
+      box-shadow: 0 4px 20px rgba(0, 191, 255, 0.15);
+    }
+
+    .toggle-btn:hover {
+      transform: scale(1.05);
+      background: linear-gradient(135deg, rgba(0, 191, 255, 0.3), rgba(0, 191, 255, 0.1));
+      border-color: var(--primary);
+      box-shadow: 0 8px 32px rgba(0, 191, 255, 0.3);
+    }
+
+    body.light-mode .toggle-btn {
+      color: #1e293b;
+      background: rgba(255, 255, 255, 0.7);
+      border-color: rgba(0, 0, 0, 0.15);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+    }
+
+    body.light-mode .toggle-btn svg {
+      stroke: #1e293b;
+    }
+
+    .toggle-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke: var(--text-light);
+      transition: transform 0.4s ease, stroke 0.4s ease;
+    }
+
+    .toggle-btn .icon.sun {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .toggle-btn .icon.moon {
+      opacity: 0;
+      transform: translateY(20px);
+      position: absolute;
+    }
+
+    body.light-mode .toggle-btn .icon.sun {
+      opacity: 0;
+      transform: translateY(-20px);
+    }
+    body.light-mode .toggle-btn .icon.moon {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .page-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Top Section - Heart Rate & Appointments */
+    .top-section {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 24px;
+      margin-bottom: 40px;
+      animation: fadeInSmooth 0.8s ease forwards;
+    }
+
+    .heart-rate-card {
+      background: var(--glass-light);
+      border: 1px solid var(--glass-border);
+      border-radius: 24px;
+      padding: 32px;
+      backdrop-filter: blur(25px) saturate(180%);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      position: relative;
+      overflow: hidden;
+      transition: all 0.4s ease;
+    }
+
+    body.light-mode .heart-rate-card {
+      background: rgba(255, 255, 255, 0.4);
+      border-color: rgba(0, 0, 0, 0.1);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+    }
+
+    .heart-rate-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), transparent 60%);
+      pointer-events: none;
+    }
+
+    .heart-rate-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--primary);
+      box-shadow: 0 12px 36px rgba(0, 191, 255, 0.35);
+    }
+
+    .heart-rate-content {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+
+    .heart-rate-left {
+      flex: 1;
+    }
+
+    .heart-rate-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .heart-icon-box {
+      width: 56px;
+      height: 56px;
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(220, 38, 38, 0.1));
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .heart-icon-box svg {
+      width: 28px;
+      height: 28px;
+      stroke: #ef4444;
+      fill: rgba(239, 68, 68, 0.3);
+    }
+
+    .heart-rate-info h2 {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin: 0 0 8px 0;
+    }
+
+    .heart-rate-value {
+      font-size: 36px;
+      font-weight: 700;
+      margin: 0;
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .live-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .live-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #3b82f6;
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.8);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    .live-text {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .ecg-wave {
+      width: 100%;
+      max-width: 200px;
+      height: 50px;
+    }
+
+    .heart-visual {
+      position: relative;
+      width: 200px;
+      height: 200px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .heart-glow {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(239, 68, 68, 0.15), rgba(220, 38, 38, 0.05), transparent);
+      animation: heartGlow 3s ease-in-out infinite;
+    }
+
+    .heart-ring {
+      position: absolute;
+      inset: 15px;
+      border-radius: 50%;
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .orbit-container {
+      position: absolute;
+      inset: 0;
+      animation: rotate 12s linear infinite;
+    }
+
+    .orbit-dot {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.5);
+      top: 50%;
+      left: 50%;
+      transform-origin: 0 0;
+    }
+
+    .orbit-dot:nth-child(1) { transform: rotate(0deg) translateY(-80px); }
+    .orbit-dot:nth-child(2) { transform: rotate(60deg) translateY(-80px); }
+    .orbit-dot:nth-child(3) { transform: rotate(120deg) translateY(-80px); }
+    .orbit-dot:nth-child(4) { transform: rotate(180deg) translateY(-80px); }
+    .orbit-dot:nth-child(5) { transform: rotate(240deg) translateY(-80px); }
+    .orbit-dot:nth-child(6) { transform: rotate(300deg) translateY(-80px); }
+
+    .heart-image {
+      position: relative;
+      z-index: 10;
+      width: 160px;
+      height: 160px;
+      object-fit: contain;
+      filter: drop-shadow(0 8px 24px rgba(239, 68, 68, 0.4));
+      transition: transform 0.5s ease;
+    }
+
+    .heart-rate-card:hover .heart-image {
+      transform: scale(1.1);
+    }
+
+    .heart-chart-container {
+      height: 140px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 16px;
+      position: relative;
+    }
+
+    body.light-mode .heart-chart-container {
+      background: rgba(255, 255, 255, 0.5);
+      border-color: rgba(0, 0, 0, 0.08);
+    }
+
+    .time-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .consultation-menu {
+      background: var(--glass-light);
+      border: 1px solid var(--glass-border);
+      border-radius: 24px;
+      padding: 24px;
+      backdrop-filter: blur(25px) saturate(180%);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      position: relative;
+      overflow: hidden;
+      height: 520px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    body.light-mode .consultation-menu {
+      background: rgba(255, 255, 255, 0.4);
+      border-color: rgba(0, 0, 0, 0.1);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+    }
+
+    .consultation-menu::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), transparent 60%);
+      pointer-events: none;
+      border-radius: 24px;
+    }
+
+    .consultation-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      position: relative;
+      z-index: 10;
+    }
+
+    body.light-mode .consultation-header {
+      border-bottom-color: rgba(0, 0, 0, 0.1);
+    }
+
+    .consultation-title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .consultation-header .icon-box {
+      background: rgba(0, 191, 255, 0.15);
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .consultation-header h3 {
+      font-size: 18px;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .date-selector {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 8px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    body.light-mode .date-selector {
+      background: rgba(0, 0, 0, 0.05);
+      border-color: rgba(0, 0, 0, 0.08);
+    }
+
+    .date-selector:hover {
+      background: rgba(0, 191, 255, 0.15);
+      border-color: var(--primary);
+      transform: scale(1.02);
+    }
+
+    .date-text {
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .date-selector svg {
+      width: 16px;
+      height: 16px;
+      transition: transform 0.3s ease;
+    }
+
+    .date-selector:hover svg {
+      transform: scale(1.1);
+    }
+
+    .doctor-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      padding-right: 4px;
+      flex: 1;
+      position: relative;
+      z-index: 10;
+      min-height: 0;
+    }
+
+    .doctor-list::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .doctor-list::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+    }
+
+    .doctor-list::-webkit-scrollbar-thumb {
+      background: rgba(0, 191, 255, 0.3);
+      border-radius: 10px;
+    }
+
+    .doctor-list::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 191, 255, 0.5);
+    }
+
+    .appointment-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      backdrop-filter: blur(12px);
+      position: relative;
+    }
+
+    body.light-mode .appointment-card {
+      background: rgba(255, 255, 255, 0.5);
+      border-color: rgba(0, 0, 0, 0.08);
+    }
+
+    .appointment-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--primary);
+      box-shadow: 0 8px 24px rgba(0, 191, 255, 0.3);
+      background: rgba(0, 191, 255, 0.1);
+    }
+
+    .appointment-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .doctor-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #00bfff, #0070f3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 600;
+      color: white;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(0, 191, 255, 0.3);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .doctor-avatar::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+      transition: left 0.5s ease;
+    }
+
+    .appointment-card:hover .doctor-avatar::before {
+      left: 100%;
+    }
+
+    .doctor-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .doctor-name {
+      font-size: 15px;
+      font-weight: 600;
+      margin: 0 0 4px 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .doctor-specialty {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .appointment-details {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    body.light-mode .appointment-details {
+      border-top-color: rgba(0, 0, 0, 0.05);
+    }
+
+    .appointment-time {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--primary);
+    }
+
+    .appointment-time svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .appointment-status {
+      font-size: 11px;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-weight: 500;
+    }
+
+    .appointment-status.confirmed {
+      background: rgba(16, 185, 129, 0.2);
+      color: #10b981;
+    }
+
+    .appointment-status.pending {
+      background: rgba(245, 158, 11, 0.2);
+      color: #f59e0b;
+    }
+
+    .no-appointments {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* Body Condition Section */
+    .body-condition-section {
+      margin-bottom: 32px;
+      animation: fadeInSmooth 0.8s ease forwards;
+      animation-delay: 0.2s;
+      opacity: 0;
+    }
+
+    .body-condition-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .body-condition-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 18px;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .body-condition-title::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      background: var(--primary);
+      border-radius: 50%;
+      box-shadow: 0 0 12px rgba(0, 191, 255, 0.8);
+      animation: pulseDot 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+        box-shadow: 0 0 12px rgba(59, 130, 246, 0.8);
+      }
+      50% {
+        opacity: 0.7;
+        transform: scale(0.95);
+        box-shadow: 0 0 8px rgba(59, 130, 246, 0.5);
+      }
+    }
+
+    @keyframes pulseDot {
+      0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+      50% {
+        opacity: 0.6;
+        transform: scale(0.9);
+      }
+    }
+
+    @keyframes heartGlow {
+      0%, 100% {
+        opacity: 0.5;
+        transform: scale(1);
+      }
+      50% {
+        opacity: 0.8;
+        transform: scale(1.05);
+      }
+    }
+
+    @keyframes rotate {
+      from {
+        transform: rotate(0deg);
+      }
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .carousel-navigation {
+      display: flex;
+      gap: 8px;
+    }
+
+    .nav-button {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      backdrop-filter: blur(10px);
+    }
+
+    body.light-mode .nav-button {
+      background: rgba(255, 255, 255, 0.5);
+      border-color: rgba(0, 0, 0, 0.1);
+    }
+
+    .nav-button:hover {
+      background: rgba(0, 191, 255, 0.2);
+      border-color: var(--primary);
+      transform: scale(1.05);
+    }
+
+    .nav-button svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      stroke-width: 2.5;
+    }
+
+    .carousel-container {
+      position: relative;
+      overflow: hidden;
+      padding: 8px 0;
+    }
+
+    .carousel-track {
+      display: flex;
+      gap: 16px;
+      transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .organ-card {
+      min-width: 140px;
+      height: 160px;
+      background: var(--glass-light);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 16px;
+      backdrop-filter: blur(25px) saturate(180%);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      cursor: pointer;
+      transition: all 0.4s ease;
+      position: relative;
+    }
+
+    body.light-mode .organ-card {
+      background: rgba(255, 255, 255, 0.4);
+      border-color: rgba(0, 0, 0, 0.1);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15);
+    }
+
+    .organ-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), transparent 60%);
+      pointer-events: none;
+      border-radius: 20px;
+    }
+
+    .organ-card:hover {
+      transform: translateY(-6px) scale(1.03);
+      border-color: var(--primary);
+      box-shadow: 0 12px 32px rgba(0, 191, 255, 0.4);
+    }
+
+    .organ-card.active {
+      border-color: var(--primary);
+      border-width: 2px;
+      box-shadow: 0 12px 32px rgba(0, 191, 255, 0.5);
+      background: rgba(0, 191, 255, 0.1);
+    }
+
+    .organ-icon-wrapper {
+      width: 72px;
+      height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 16px;
+      transition: all 0.3s ease;
+    }
+
+    .organ-card:hover .organ-icon-wrapper,
+    .organ-card.active .organ-icon-wrapper {
+      background: rgba(0, 191, 255, 0.1);
+      transform: scale(1.05);
+    }
+
+    .organ-icon-wrapper svg {
+      width: 40px;
+      height: 40px;
+      stroke: var(--primary);
+      stroke-width: 1.5;
+      fill: none;
+      transition: all 0.3s ease;
+    }
+
+    .organ-card:hover .organ-icon-wrapper svg,
+    .organ-card.active .organ-icon-wrapper svg {
+      stroke: var(--primary);
+      filter: drop-shadow(0 0 8px rgba(0, 191, 255, 0.6));
+    }
+
+    .organ-name {
+      font-size: 14px;
+      font-weight: 600;
+      margin: 0;
+      text-align: center;
+    }
+
+    /* Health Metrics Grid */
+    .health-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      animation: fadeInSmooth 0.8s ease forwards;
+      animation-delay: 0.4s;
+      opacity: 0;
+    }
+
+    .metric-card {
+      background: var(--glass-light);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 20px;
+      backdrop-filter: blur(25px) saturate(180%);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      overflow: hidden;
+      position: relative;
+      transition: all 0.4s ease;
+    }
+
+    body.light-mode .metric-card {
+      background: rgba(255, 255, 255, 0.4);
+      border-color: rgba(0, 0, 0, 0.1);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+    }
+
+    .metric-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), transparent 60%);
+      pointer-events: none;
+    }
+
+    .metric-card:hover {
+      transform: translateY(-4px) scale(1.01);
+      border-color: var(--primary);
+      box-shadow: 0 12px 36px rgba(0, 191, 255, 0.35);
+    }
+
+    .metric-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .metric-icon-box {
+      background: rgba(255, 255, 255, 0.08);
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .metric-icon-box svg {
+      width: 22px;
+      height: 22px;
+      stroke: var(--primary);
+      stroke-width: 2;
+    }
+
+    .metric-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .metric-value {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 4px 0 0 0;
+    }
+
+    .metric-chart {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      height: 80px;
+      margin-top: 12px;
+      padding: 8px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      backdrop-filter: blur(12px);
+      position: relative;
+    }
+
+    body.light-mode .metric-chart {
+      background: rgba(255, 255, 255, 0.5);
+      border-color: rgba(0, 0, 0, 0.08);
+    }
+
+    .chart-value-badge {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(8px);
+      transition: all 0.3s ease;
+      z-index: 3;
+    }
+
+    .metric-card:hover .chart-value-badge {
+      background: linear-gradient(135deg, #00bfff, #0070f3);
+      transform: translateY(-50%) scale(1.05);
+      box-shadow: 0 6px 20px rgba(0, 191, 255, 0.6);
+    }
+
+    @keyframes fadeInSmooth {
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @media (max-width: 1024px) {
+      .top-section {
+        grid-template-columns: 1fr;
+      }
+
+      .health-metrics {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .heart-rate-content {
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .heart-visual {
+        width: 180px;
+        height: 180px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      body {
+        padding: 16px;
+      }
+
+      .health-metrics {
+        grid-template-columns: 1fr;
+      }
+
+      .organ-card {
+        min-width: 120px;
+        height: 140px;
+      }
+
+      .organ-icon-wrapper {
+        width: 60px;
+        height: 60px;
+      }
+
+      .organ-icon-wrapper svg {
+        width: 32px;
+        height: 32px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="stars"></canvas>
+
+  <button class="toggle-btn" onclick="toggleTheme()">
+    <svg class="icon sun" viewBox="0 0 24 24" fill="none" stroke-width="2">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+    <svg class="icon moon" viewBox="0 0 24 24" fill="none" stroke-width="2">
+      <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+    </svg>
+    <span>Toggle Mode</span>
+  </button>
+
+  <div class="page-container">
+    <!-- Top Section: Heart Rate & Appointments -->
+    <section class="top-section">
+      <div class="heart-rate-card">
+        <div class="heart-rate-content">
+          <div class="heart-rate-left">
+            <div class="heart-rate-header">
+              <div class="heart-icon-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                </svg>
+              </div>
+              <div class="heart-rate-info">
+                <h2 id="organLabel">Heart Rate</h2>
+                <p class="heart-rate-value" id="organValue">120 bpm</p>
+              </div>
+            </div>
+
+            <div class="live-indicator">
+              <div class="live-dot"></div>
+              <span class="live-text">Live Monitoring</span>
+            </div>
+
+            <svg class="ecg-wave" viewBox="0 0 200 50" preserveAspectRatio="none">
+              <polyline
+                fill="none"
+                stroke="#3b82f6"
+                stroke-width="2"
+                points="0,25 20,25 25,10 30,40 35,25 50,25 55,10 60,40 65,25 80,25 85,10 90,40 95,25 110,25 115,10 120,40 125,25 200,25"
+              />
+            </svg>
+          </div>
+
+          <div class="heart-visual">
+            <div class="heart-glow"></div>
+            <div class="heart-ring"></div>
+            <div class="orbit-container">
+              <div class="orbit-dot"></div>
+              <div class="orbit-dot"></div>
+              <div class="orbit-dot"></div>
+              <div class="orbit-dot"></div>
+              <div class="orbit-dot"></div>
+              <div class="orbit-dot"></div>
+            </div>
+            <img src="img.png" alt="Heart" class="heart-image" id="organImage" />
+          </div>
+        </div>
+
+        <div class="heart-chart-container">
+          <canvas id="heartChart"></canvas>
+          <div class="time-labels">
+            <span>00:00</span>
+            <span>12:00</span>
+            <span>24:00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="consultation-menu">
+        <div class="consultation-header">
+          <div class="consultation-title-group">
+            <div class="icon-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+            </div>
+            <h3>Appointments</h3>
+          </div>
+          <div class="date-selector" onclick="changeDate()">
+            <span class="date-text" id="selectedDate">Today</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+        </div>
+
+        <div class="doctor-list" id="appointmentList"></div>
+      </div>
+    </section>
+
+    <!-- Body Condition Carousel -->
+    <section class="body-condition-section">
+      <div class="body-condition-header">
+        <h2 class="body-condition-title">My Body Condition</h2>
+        <div class="carousel-navigation">
+          <button class="nav-button" onclick="scrollCarousel('left')">
+            <svg viewBox="0 0 24 24" fill="none">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <button class="nav-button" onclick="scrollCarousel('right')">
+            <svg viewBox="0 0 24 24" fill="none">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="carousel-container">
+        <div class="carousel-track" id="carouselTrack">
+          <div class="organ-card" data-organ="brain" onclick="selectOrgan('brain')">
+            <div class="organ-icon-wrapper">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M12 2a9 9 0 0 0-9 9c0 3 1.5 5.5 3.5 7.5L12 22l5.5-3.5c2-2 3.5-4.5 3.5-7.5a9 9 0 0 0-9-9z"/>
+                <circle cx="12" cy="10" r="3"/>
+              </svg>
+            </div>
+            <p class="organ-name">Brain</p>
+          </div>
+
+          <div class="organ-card active" data-organ="heart" onclick="selectOrgan('heart')">
+            <div class="organ-icon-wrapper">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+              </svg>
+            </div>
+            <p class="organ-name">Heart</p>
+          </div>
+
+          <div class="organ-card" data-organ="lungs" onclick="selectOrgan('lungs')">
+            <div class="organ-icon-wrapper">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M9 3v18M15 3v18M3 8c0-1.5 1.5-3 3-3h12c1.5 0 3 1.5 3 3v8c0 1.5-1.5 3-3 3H6c-1.5 0-3-1.5-3-3V8z"/>
+              </svg>
+            </div>
+            <p class="organ-name">Lungs</p>
+          </div>
+
+          <div class="organ-card" data-organ="liver" onclick="selectOrgan('liver')">
+            <div class="organ-icon-wrapper">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M21 9c0-1.5-1-3-2.5-3.5C17 5 15 5 13.5 6S11 8.5 10 9c-1 .5-2.5.5-4 0C4.5 8.5 3 8 3 9.5S4 12 5.5 13c1.5 1 3 2 4 3.5s1.5 3 2.5 4c1 1 2.5 1.5 4 1.5s3-.5 4-1.5 1.5-2.5 1-4.5-1.5-4-3-5.5c-1.5-1.5-2-2-2-2.5z"/>
+              </svg>
+            </div>
+            <p class="organ-name">Liver</p>
+          </div>
+
+          <div class="organ-card" data-organ="kidneys" onclick="selectOrgan('kidneys')">
+            <div class="organ-icon-wrapper">
+              <svg viewBox="0 0 24 24" fill="none">
+                <ellipse cx="9" cy="12" rx="4" ry="8"/>
+                <ellipse cx="15" cy="12" rx="4" ry="8"/>
+              </svg>
+            </div>
+            <p class="organ-name">Kidneys</p>
+          </div>
+
+          <div class="organ-card" data-organ="stomach" onclick="selectOrgan('stomach')">
+            <div class="organ-icon-wrapper">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M8 4c-1 0-2 1-2 2v3c0 2 1 4 3 5v4c0 2 1.5 3 3 3s3-1 3-3v-4c2-1 3-3 3-5V6c0-1-1-2-2-2H8z"/>
+              </svg>
+            </div>
+            <p class="organ-name">Stomach</p>
+          </div>
+
+          <div class="organ-card" data-organ="bones" onclick="selectOrgan('bones')">
+            <div class="organ-icon-wrapper">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M17 3a2 2 0 0 1 4 0v2a2 2 0 0 1-4 0V3zM3 3a2 2 0 0 1 4 0v2a2 2 0 0 1-4 0V3zM7 5l10 14M17 5L7 19M3 19a2 2 0 0 0 4 0v-2a2 2 0 0 0-4 0v2zM17 19a2 2 0 0 0 4 0v-2a2 2 0 0 0-4 0v2z"/>
+              </svg>
+            </div>
+            <p class="organ-name">Bones</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Health Metrics Grid -->
+    <section class="health-metrics">
+      <div class="metric-card">
+        <div class="metric-header">
+          <div class="metric-icon-box">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M12 2v20M2 12h20M7 7l10 10M7 17L17 7"/>
+            </svg>
+          </div>
+          <div>
+            <p class="metric-title" id="metric1Title">Blood Pressure</p>
+            <p class="metric-value" id="metric1Value">116/70</p>
+          </div>
+        </div>
+        <div class="metric-chart">
+          <canvas id="bloodChart"></canvas>
+          <div class="chart-value-badge" id="metric1Badge">116/70</div>
+        </div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-header">
+          <div class="metric-icon-box">
+            <svg viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="3" y1="9" x2="21" y2="9"></line>
+              <line x1="9" y1="21" x2="9" y2="9"></line>
+            </svg>
+          </div>
+          <div>
+            <p class="metric-title" id="metric2Title">Blood Count</p>
+            <p class="metric-value" id="metric2Value">80-90</p>
+          </div>
+        </div>
+        <div class="metric-chart">
+          <canvas id="countChart"></canvas>
+          <div class="chart-value-badge" id="metric2Badge">80</div>
+        </div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-header">
+          <div class="metric-icon-box">
+            <svg viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M12 6v6l4 2"></path>
+            </svg>
+          </div>
+          <div>
+            <p class="metric-title" id="metric3Title">Glucose Level</p>
+            <p class="metric-value" id="metric3Value">230 mg/dL</p>
+          </div>
+        </div>
+        <div class="metric-chart">
+          <canvas id="glucoseChart"></canvas>
+          <div class="chart-value-badge" id="metric3Badge">230</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // Stars background animation
+    const canvas = document.getElementById("stars");
+    const ctx = canvas.getContext("2d");
+    let stars = [];
+    let w, h;
+    let darkMode = true;
+
+    function resize() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+      stars = Array.from({ length: 150 }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: Math.random() * 1.5 + 0.5,
+        d: Math.random() * 0.5,
+      }));
+    }
+
+    function drawStars() {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = darkMode ? "white" : "rgba(0, 0, 0, 0.3)";
+      stars.forEach((s) => {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      moveStars();
+      requestAnimationFrame(drawStars);
+    }
+
+    function moveStars() {
+      stars.forEach((s) => {
+        s.y += s.d;
+        if (s.y > h) {
+          s.y = 0;
+          s.x = Math.random() * w;
+        }
+      });
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+    drawStars();
+
+    function toggleTheme() {
+      document.body.classList.toggle("light-mode");
+      darkMode = !darkMode;
+    }
+
+    // Organ data configuration
+    const organData = {
+      brain: {
+        label: "Brain Activity",
+        value: "85%",
+        image: "img.png",
+        metrics: [
+          { title: "Cognitive Score", value: "92/100", badge: "92", data: [88, 89, 90, 91, 89, 90, 91, 92, 93, 92, 91, 92] },
+          { title: "Memory Retention", value: "88%", badge: "88%", data: [82, 84, 85, 86, 87, 88, 87, 86, 88, 89, 88, 87] },
+          { title: "Focus Level", value: "90%", badge: "90%", data: [85, 87, 88, 89, 90, 91, 90, 89, 90, 91, 92, 90] }
+        ],
+        chartData: [80, 82, 84, 83, 85, 87, 86, 85, 84, 86, 87, 85]
+      },
+      heart: {
+        label: "Heart Rate",
+        value: "120 bpm",
+        image: "img.png",
+        metrics: [
+          { title: "Blood Pressure", value: "116/70", badge: "116/70", data: [105, 108, 110, 112, 114, 115, 116, 117, 116, 115, 114, 113] },
+          { title: "Blood Count", value: "80-90", badge: "80", data: [78, 80, 82, 85, 83, 84, 86, 84, 83, 82, 81, 80] },
+          { title: "Glucose Level", value: "230 mg/dL", badge: "230", data: [195, 200, 205, 210, 215, 220, 225, 228, 230, 229, 228, 230] }
+        ],
+        chartData: [115, 118, 122, 119, 121, 123, 120, 119, 118, 121, 120, 119]
+      },
+      lungs: {
+        label: "Oxygen Level",
+        value: "98%",
+        image: "img.png",
+        metrics: [
+          { title: "SpO2 Level", value: "98%", badge: "98%", data: [95, 96, 97, 98, 97, 98, 99, 98, 97, 98, 98, 97] },
+          { title: "Breathing Rate", value: "16 /min", badge: "16", data: [14, 15, 16, 15, 16, 17, 16, 15, 16, 17, 16, 15] },
+          { title: "Lung Capacity", value: "4.8L", badge: "4.8L", data: [4.5, 4.6, 4.7, 4.8, 4.7, 4.8, 4.9, 4.8, 4.7, 4.8, 4.8, 4.7] }
+        ],
+        chartData: [96, 97, 98, 97, 98, 99, 98, 97, 98, 99, 98, 97]
+      },
+      liver: {
+        label: "Liver Function",
+        value: "Normal",
+        image: "img.png",
+        metrics: [
+          { title: "ALT Level", value: "32 U/L", badge: "32", data: [28, 29, 30, 31, 32, 31, 32, 33, 32, 31, 32, 31] },
+          { title: "AST Level", value: "28 U/L", badge: "28", data: [25, 26, 27, 28, 27, 28, 29, 28, 27, 28, 28, 27] },
+          { title: "Bilirubin", value: "0.8 mg/dL", badge: "0.8", data: [0.6, 0.7, 0.7, 0.8, 0.8, 0.9, 0.8, 0.7, 0.8, 0.9, 0.8, 0.7] }
+        ],
+        chartData: [85, 86, 87, 88, 87, 88, 89, 88, 87, 88, 88, 87]
+      },
+      kidneys: {
+        label: "Kidney Function",
+        value: "Normal",
+        image: "img.png",
+        metrics: [
+          { title: "Creatinine", value: "1.0 mg/dL", badge: "1.0", data: [0.9, 0.9, 1.0, 1.0, 1.1, 1.0, 1.0, 0.9, 1.0, 1.1, 1.0, 0.9] },
+          { title: "GFR", value: "95 mL/min", badge: "95", data: [92, 93, 94, 95, 94, 95, 96, 95, 94, 95, 95, 94] },
+          { title: "Urine Output", value: "1.5 L/day", badge: "1.5L", data: [1.3, 1.4, 1.5, 1.5, 1.6, 1.5, 1.5, 1.4, 1.5, 1.6, 1.5, 1.4] }
+        ],
+        chartData: [90, 91, 92, 93, 92, 93, 94, 93, 92, 93, 93, 92]
+      },
+      stomach: {
+        label: "Digestive Health",
+        value: "Good",
+        image: "img.png",
+        metrics: [
+          { title: "pH Level", value: "2.5", badge: "2.5", data: [2.2, 2.3, 2.4, 2.5, 2.4, 2.5, 2.6, 2.5, 2.4, 2.5, 2.5, 2.4] },
+          { title: "Enzyme Activity", value: "85%", badge: "85%", data: [80, 81, 82, 83, 84, 85, 84, 83, 84, 85, 85, 84] },
+          { title: "Digestion Rate", value: "Normal", badge: "90%", data: [85, 86, 87, 88, 89, 90, 89, 88, 89, 90, 90, 89] }
+        ],
+        chartData: [82, 83, 84, 85, 84, 85, 86, 85, 84, 85, 85, 84]
+      },
+      bones: {
+        label: "Bone Density",
+        value: "Normal",
+        image: "img.png",
+        metrics: [
+          { title: "Calcium Level", value: "9.5 mg/dL", badge: "9.5", data: [9.2, 9.3, 9.4, 9.5, 9.4, 9.5, 9.6, 9.5, 9.4, 9.5, 9.5, 9.4] },
+          { title: "Vitamin D", value: "45 ng/mL", badge: "45", data: [40, 41, 42, 43, 44, 45, 44, 43, 44, 45, 45, 44] },
+          { title: "Bone Density", value: "1.15 g/cm²", badge: "1.15", data: [1.10, 1.11, 1.12, 1.13, 1.14, 1.15, 1.14, 1.13, 1.14, 1.15, 1.15, 1.14] }
+        ],
+        chartData: [88, 89, 90, 91, 90, 91, 92, 91, 90, 91, 91, 90]
+      }
+    };
+
+    let currentOrgan = 'heart';
+    let heartChartInstance, bloodChartInstance, countChartInstance, glucoseChartInstance;
+
+    // Chart creation
+    function createChart(ctx, color, dataPoints) {
+      return new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: Array(dataPoints.length).fill(""),
+          datasets: [{
+            data: dataPoints,
+            borderColor: color,
+            borderWidth: 2.5,
+            backgroundColor: "transparent",
+            tension: 0.45,
+            pointRadius: 0
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { display: false }, y: { display: false } },
+        },
+      });
+    }
+
+    function initCharts() {
+      const chartColor = "#00bfff";
+      const data = organData[currentOrgan];
+
+      heartChartInstance = createChart(document.getElementById("heartChart"), "#ef4444", data.chartData);
+      bloodChartInstance = createChart(document.getElementById("bloodChart"), chartColor, data.metrics[0].data);
+      countChartInstance = createChart(document.getElementById("countChart"), chartColor, data.metrics[1].data);
+      glucoseChartInstance = createChart(document.getElementById("glucoseChart"), chartColor, data.metrics[2].data);
+    }
+
+    function updateMetrics(organ) {
+      const data = organData[organ];
+
+      // Update main card
+      document.getElementById('organLabel').textContent = data.label;
+      document.getElementById('organValue').textContent = data.value;
+      document.getElementById('organImage').src = data.image;
+
+      // Update heart chart
+      heartChartInstance.data.datasets[0].data = data.chartData;
+      heartChartInstance.update();
+
+      // Update metric cards
+      document.getElementById('metric1Title').textContent = data.metrics[0].title;
+      document.getElementById('metric1Value').textContent = data.metrics[0].value;
+      document.getElementById('metric1Badge').textContent = data.metrics[0].badge;
+      bloodChartInstance.data.datasets[0].data = data.metrics[0].data;
+      bloodChartInstance.update();
+
+      document.getElementById('metric2Title').textContent = data.metrics[1].title;
+      document.getElementById('metric2Value').textContent = data.metrics[1].value;
+      document.getElementById('metric2Badge').textContent = data.metrics[1].badge;
+      countChartInstance.data.datasets[0].data = data.metrics[1].data;
+      countChartInstance.update();
+
+      document.getElementById('metric3Title').textContent = data.metrics[2].title;
+      document.getElementById('metric3Value').textContent = data.metrics[2].value;
+      document.getElementById('metric3Badge').textContent = data.metrics[2].badge;
+      glucoseChartInstance.data.datasets[0].data = data.metrics[2].data;
+      glucoseChartInstance.update();
+    }
+
+    function selectOrgan(organ) {
+      currentOrgan = organ;
+
+      // Update active state
+      document.querySelectorAll('.organ-card').forEach(card => {
+        card.classList.remove('active');
+      });
+      document.querySelector(`[data-organ="${organ}"]`).classList.add('active');
+
+      // Update metrics
+      updateMetrics(organ);
+    }
+
+    // Initialize charts when page loads
+    window.addEventListener('load', function() {
+      initCharts();
+    });
+
+    // Appointments data
+    const appointmentsByDate = {
+      "Today": [
+        { name: "Dr. Sarah Chen", specialty: "Cardiologist", initials: "SC", time: "9:00 AM", status: "confirmed" },
+        { name: "Dr. James Mitchell", specialty: "Endocrinologist", initials: "JM", time: "2:30 PM", status: "confirmed" },
+        { name: "Dr. Emily Parker", specialty: "Hematologist", initials: "EP", time: "4:00 PM", status: "pending" }
+      ],
+      "Tomorrow": [
+        { name: "Dr. Robert Kumar", specialty: "General Practice", initials: "RK", time: "10:00 AM", status: "confirmed" },
+        { name: "Dr. Maria Johnson", specialty: "Nutritionist", initials: "MJ", time: "3:00 PM", status: "confirmed" }
+      ],
+      "Next Week": [
+        { name: "Dr. Sarah Chen", specialty: "Cardiologist", initials: "SC", time: "11:30 AM", status: "pending" }
+      ]
+    };
+
+    const dateOptions = ["Today", "Tomorrow", "Next Week"];
+    let currentDateIndex = 0;
+
+    function changeDate() {
+      currentDateIndex = (currentDateIndex + 1) % dateOptions.length;
+      const selectedDate = dateOptions[currentDateIndex];
+      document.getElementById("selectedDate").textContent = selectedDate;
+
+      const appointments = appointmentsByDate[selectedDate];
+      const appointmentList = document.getElementById("appointmentList");
+
+      if (appointments && appointments.length > 0) {
+        appointmentList.innerHTML = appointments.map(apt => `
+          <div class="appointment-card">
+            <div class="appointment-header">
+              <div class="doctor-avatar">${apt.initials}</div>
+              <div class="doctor-info">
+                <p class="doctor-name">${apt.name}</p>
+                <p class="doctor-specialty">${apt.specialty}</p>
+              </div>
+            </div>
+            <div class="appointment-details">
+              <div class="appointment-time">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                <span>${apt.time}</span>
+              </div>
+              <span class="appointment-status ${apt.status}">${apt.status === 'confirmed' ? 'Confirmed' : 'Pending'}</span>
+            </div>
+          </div>
+        `).join('');
+      } else {
+        appointmentList.innerHTML = '<div class="no-appointments">No appointments scheduled</div>';
+      }
+    }
+
+    // Initialize appointments
+    changeDate();
+    currentDateIndex = 0;
+    document.getElementById("selectedDate").textContent = "Today";
+
+    // Carousel functionality
+    let currentScroll = 0;
+    const cardWidth = 156;
+
+    function scrollCarousel(direction) {
+      const track = document.getElementById('carouselTrack');
+      const containerWidth = track.parentElement.offsetWidth;
+      const maxScroll = Math.max(0, (track.children.length * cardWidth) - containerWidth);
+
+      if (direction === 'left') {
+        currentScroll = Math.max(0, currentScroll - cardWidth * 2);
+      } else {
+        currentScroll = Math.min(maxScroll, currentScroll + cardWidth * 2);
+      }
+
+      track.style.transform = `translateX(-${currentScroll}px)`;
+    }
+  </script>
+</body>
+</html>
